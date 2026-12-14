@@ -326,15 +326,27 @@ async function createTask(event) {
       headers: authHeaders(),
       body: JSON.stringify(payload),
     });
+    const optimisticTask = { ...result.task, recordCount: 0 };
+    state.tasks = [
+      optimisticTask,
+      ...state.tasks.filter((task) => task.id !== optimisticTask.id),
+    ];
     state.selectedTaskId = result.task.id;
     elements.taskNameInput.value = "";
+    state.records = [];
+    renderTaskOverview();
+    renderTaskOptions();
+    renderStats();
+    renderRecords();
     setMessage(
       elements.createTaskMessage,
-      `已创建“${result.task.name}”，可以继续创建下一个任务。`,
+      `已创建“${result.task.name}”。演示存储同步到学生页可能需要约 30 秒。`,
       "success"
     );
-    await loadTasks();
     setMessage(elements.adminMessage, `已切换到新任务“${result.task.name}”。`, "success");
+    window.setTimeout(() => {
+      loadTasks().catch(() => {});
+    }, 35000);
   } catch (error) {
     if (error.status === 401) {
       showLogin("管理员登录已过期，请重新登录。");
