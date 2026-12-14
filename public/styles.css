@@ -38,6 +38,7 @@ body {
 
 button,
 input,
+select,
 textarea {
   font: inherit;
 }
@@ -286,6 +287,7 @@ button {
 }
 
 input,
+select,
 textarea {
   width: 100%;
   border: 1px solid var(--line);
@@ -301,6 +303,20 @@ input {
   padding: 0 13px;
 }
 
+select {
+  min-height: 48px;
+  padding: 0 36px 0 13px;
+  appearance: none;
+  background-image:
+    linear-gradient(45deg, transparent 50%, #68758f 50%),
+    linear-gradient(135deg, #68758f 50%, transparent 50%);
+  background-position:
+    calc(100% - 18px) 21px,
+    calc(100% - 13px) 21px;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+}
+
 textarea {
   padding: 12px 13px;
   resize: vertical;
@@ -308,10 +324,107 @@ textarea {
 }
 
 input:focus,
+select:focus,
 textarea:focus {
   border-color: #84a5ff;
   background: #fff;
   box-shadow: 0 0 0 4px rgba(36, 88, 211, 0.1);
+}
+
+.task-list {
+  display: grid;
+  gap: 10px;
+}
+
+.task-option {
+  display: grid;
+  gap: 5px;
+  width: 100%;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  text-align: left;
+  color: var(--ink);
+  background: #fbfcff;
+  transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+}
+
+.task-option:hover {
+  border-color: #b8c9f5;
+}
+
+.task-option.selected {
+  border-color: #7fa0f7;
+  background: #f0f5ff;
+  box-shadow: 0 0 0 3px rgba(36, 88, 211, 0.08);
+}
+
+.task-option.done {
+  background: #f0fbf6;
+  border-color: #a8dec7;
+}
+
+.task-option-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+}
+
+.task-option-top strong {
+  font-size: 15px;
+}
+
+.task-option-detail,
+.task-option-coords {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.task-option-coords {
+  font-family: Consolas, Monaco, monospace;
+}
+
+.task-status {
+  flex: 0 0 auto;
+  padding: 4px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.task-status.open {
+  color: #087150;
+  background: #e8f8f1;
+}
+
+.task-status.closed {
+  color: #8b4b06;
+  background: #fff3e5;
+}
+
+.task-status.done {
+  color: #1e4a98;
+  background: #e8f0ff;
+}
+
+.task-summary {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  margin-top: 14px;
+  padding: 12px 13px;
+  border-radius: 14px;
+  background: #f4f7fc;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.task-summary strong {
+  color: var(--ink);
+  font-size: 14px;
 }
 
 .field-hint,
@@ -593,10 +706,74 @@ textarea:focus {
 
 .admin-toolbar {
   display: grid;
-  grid-template-columns: 170px minmax(180px, 1fr) auto auto auto;
+  grid-template-columns: 220px 160px minmax(180px, 1fr) auto auto auto;
   gap: 10px;
   align-items: end;
   margin-top: 18px;
+}
+
+.task-select-field {
+  min-width: 0;
+}
+
+.task-select-field select {
+  font-weight: 650;
+}
+
+.task-create-card {
+  margin-bottom: 15px;
+}
+
+.task-create-form {
+  display: grid;
+  grid-template-columns: minmax(190px, 1.5fr) repeat(2, 130px) repeat(2, 150px) 120px auto;
+  gap: 11px;
+  align-items: end;
+  margin-top: 17px;
+}
+
+.task-name-field {
+  min-width: 0;
+}
+
+.task-overview-wrap {
+  margin-top: 17px;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+.task-overview-table {
+  width: 100%;
+  min-width: 760px;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.task-overview-table th,
+.task-overview-table td {
+  padding: 11px 12px;
+  border-bottom: 1px solid #edf1f7;
+  text-align: left;
+}
+
+.task-overview-table th {
+  color: #46536a;
+  background: #f2f6fc;
+  font-size: 11.5px;
+}
+
+.task-overview-table td {
+  color: #46526a;
+}
+
+.task-overview-table td:first-child {
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.task-overview-table tbody tr:last-child td {
+  border-bottom: 0;
 }
 
 .compact-field {
@@ -617,7 +794,7 @@ textarea:focus {
 
 .records-table {
   width: 100%;
-  min-width: 980px;
+  min-width: 1060px;
   border-collapse: collapse;
   font-size: 12.5px;
   background: #fff;
@@ -693,6 +870,15 @@ textarea:focus {
   .search-field {
     grid-column: 1 / -1;
   }
+
+  .task-create-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .task-name-field,
+  .task-create-form .button {
+    grid-column: 1 / -1;
+  }
 }
 
 @media (max-width: 620px) {
@@ -764,6 +950,15 @@ textarea:focus {
 
   .admin-toolbar .button {
     width: 100%;
+  }
+
+  .task-create-form {
+    grid-template-columns: 1fr;
+  }
+
+  .task-name-field,
+  .task-create-form .button {
+    grid-column: auto;
   }
 
   .page-footer {

@@ -15,7 +15,7 @@
       <div class="hero-copy">
         <p class="eyebrow">每日考勤</p>
         <h1>校园位置签到</h1>
-        <p class="hero-text">获取当前位置后提交。定位不准或超出范围时，可填写说明进行手动报备。</p>
+        <p class="hero-text">先选择管理员发布的签到任务，再填写身份和当前位置。每个任务互相独立，每个任务可签到一次。</p>
       </div>
       <div id="timeBadge" class="status-pill is-loading">正在读取签到状态</div>
     </header>
@@ -27,15 +27,32 @@
           <h2 id="scheduleTitle" class="schedule-time"><span id="serverDate">--</span> <span id="serverClock">--:--:--</span></h2>
         </div>
         <div class="schedule-meta">
-          <span>签到时段</span>
-          <strong id="timeRange">--:-- - --:--</strong>
+          <span>当前任务</span>
+          <strong id="selectedTaskName">尚未选择</strong>
           <span id="timeZoneText">--</span>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="taskTitle">
+        <div class="card-heading">
+          <span class="step-number">1</span>
+          <div>
+            <p class="section-label">签到任务</p>
+            <h2 id="taskTitle">选择一个签到任务</h2>
+          </div>
+        </div>
+        <div id="taskList" class="task-list" aria-live="polite">
+          <p class="field-hint">正在读取签到任务...</p>
+        </div>
+        <div class="task-summary">
+          <span>任务时段</span>
+          <strong id="taskTimeRange">--:-- - --:--</strong>
         </div>
       </section>
 
       <section class="card" aria-labelledby="identityTitle">
         <div class="card-heading">
-          <span class="step-number">1</span>
+          <span class="step-number">2</span>
           <div>
             <p class="section-label">身份信息</p>
             <h2 id="identityTitle">填写学号和姓名</h2>
@@ -56,7 +73,7 @@
 
       <section class="card" aria-labelledby="locationTitle">
         <div class="card-heading">
-          <span class="step-number">2</span>
+          <span class="step-number">3</span>
           <div>
             <p class="section-label">GPS 定位</p>
             <h2 id="locationTitle">确认当前位置</h2>
@@ -94,7 +111,7 @@
 
       <section class="card manual-card" aria-labelledby="manualTitle">
         <div class="card-heading compact">
-          <span class="step-number">3</span>
+          <span class="step-number">4</span>
           <div>
             <p class="section-label">备用方式</p>
             <h2 id="manualTitle">手动报备</h2>

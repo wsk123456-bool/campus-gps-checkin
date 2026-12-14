@@ -8,6 +8,16 @@ const elements = {
   adminPassword: document.getElementById("adminPassword"),
   loginMessage: document.getElementById("loginMessage"),
   dashboard: document.getElementById("dashboard"),
+  createTaskForm: document.getElementById("createTaskForm"),
+  taskNameInput: document.getElementById("taskNameInput"),
+  taskStartInput: document.getElementById("taskStartInput"),
+  taskEndInput: document.getElementById("taskEndInput"),
+  taskLatInput: document.getElementById("taskLatInput"),
+  taskLngInput: document.getElementById("taskLngInput"),
+  taskRadiusInput: document.getElementById("taskRadiusInput"),
+  createTaskMessage: document.getElementById("createTaskMessage"),
+  taskOverviewBody: document.getElementById("taskOverviewBody"),
+  taskSelect: document.getElementById("taskSelect"),
   dateFilter: document.getElementById("dateFilter"),
   searchInput: document.getElementById("searchInput"),
   reloadButton: document.getElementById("reloadButton"),
@@ -26,8 +36,10 @@ const elements = {
 
 const state = {
   token: sessionStorage.getItem(TOKEN_KEY) || "",
+  tasks: [],
+  selectedTaskId: "",
   records: [],
-  loading: false,
+  loadingRecords: false,
 };
 
 class ApiError extends Error {
@@ -72,8 +84,14 @@ async function fetchJson(url, options = {}) {
   return payload;
 }
 
+function authHeaders() {
+  return { Authorization: `Bearer ${state.token}` };
+}
+
 function showLogin(message = "") {
   state.token = "";
+  state.tasks = [];
+  state.records = [];
   sessionStorage.removeItem(TOKEN_KEY);
   elements.dashboard.hidden = true;
   elements.loginCard.hidden = false;
@@ -115,7 +133,7 @@ async function login(event) {
     elements.adminPassword.value = "";
     setMessage(elements.loginMessage, "");
     showDashboard();
-    await loadRecords();
+    await loadTasks();
   } catch (error) {
     setMessage(elements.loginMessage, error.message, "error");
   } finally {
@@ -123,23 +141,119 @@ async function login(event) {
   }
 }
 
-async function loadRecords() {
-  if (!state.token || state.loading) return;
-  state.loading = true;
-  setMessage(elements.adminMessage, "正在读取签到记录...");
-  showLoading("正在读取签到记录...");
+function renderTaskOptions() {
+  elements.taskSelect.textContent = "";
+  if (state.tasks.length === 0) {
+    const option = document.createElement("option");
+    option.value = "";
+    option.textContent = "还没有签到任务";
+    elements.taskSelect.appendChild(option);
+    return;
+  }
+  for (const task of state.tasks) {
+    const option = document.createElement("option");
+    option.value = task.id;
+    option.textContent = `${task.name}（${task.recordCount || 0} 人）`;
+    elements.taskSelect.appendChild(option);
+  }
+  elements.taskSelect.value = state.selectedTaskId;
+}
+
+function renderTaskOverview() {
+  elements.taskOverviewBody.textContent = "";
+  for (const task of state.tasks) {
+    const row = document.createElement("tr");
+    [
+      task.name,
+      `${task.startTime}-${task.endTime}`,
+      `${task.latitude.toFixed(6)}, ${task.longitude.toFixed(6)}`,
+      `${task.radiusMeters} 米`,
+      `${task.recordCount || 0} 人`,
+    ].forEach((value) => {
+      const cell = document.createElement("td");
+      cell.textContent = value;
+      row.appendChild(cell);
+    });
+    elements.taskOverviewBody.appendChild(row);
+  }
+}
+
+async function loadTasks() {
+  const payload = await fetchJson("/api/admin/tasks", {
+    headers: authHeaders(),
+  });
+  state.tasks = payload.tasks || [];
+  if (!state.tasks.some((task) => task.id === state.selectedTaskId)) {
+    state.selectedTaskId = state.tasks[0] ? state.tasks[0].id : "";
+  }
+  renderTaskOverview();
+  renderTaskOptions();
+  await loadRecords();
+}
+
+async function createTask(event) {
+  event.preventDefault();
+  const payload = {
+    name: elements.taskNameInput.value.trim(),
+    startTime: elements.taskStartInput.value,
+    endTime: elements.taskEndInput.value,
+    latitude: Number(elements.taskLatInput.value),
+    longitude: Number(elements.taskLngInput.value),
+    radiusMeters: Number(elements.taskRadiusInput.value),
+  };
+  setMessage(elements.createTaskMessage, "");
+  showLoading("正在创建签到任务...");
   try {
-    const date = elements.dateFilter.value;
-    const query = date ? `?date=${encodeURIComponent(date)}` : "";
-    const payload = await fetchJson(`/api/admin/records${query}`, {
-      headers: { Authorization: `Bearer ${state.token}` },
+    const result = await fetchJson("/api/admin/tasks", {
+      method: "POST",
+      headers: authHeaders(),
+      body: JSON.stringify(payload),
+    });
+    state.selectedTaskId = result.task.id;
+    elements.taskNameInput.value = "";
+    setMessage(
+      elements.createTaskMessage,
+      `已创建“${result.task.name}”，可以继续创建下一个任务。`,
+      "success"
+    );
+    await loadTasks();
+    setMessage(elements.adminMessage, `已切换到新任务“${result.task.name}”。`, "success");
+  } catch (error) {
+    if (error.status === 401) {
+      showLogin("管理员登录已过期，请重新登录。");
+    } else {
+      setMessage(elements.createTaskMessage, error.message, "error");
+    }
+  } finally {
+    hideLoading();
+  }
+}
+
+async function loadRecords() {
+  if (!state.token || state.loadingRecords) return;
+  if (!state.selectedTaskId) {
+    state.records = [];
+    renderStats();
+    renderRecords();
+    setMessage(elements.adminMessage, "请先创建一个签到任务。", "warning");
+    return;
+  }
+  state.loadingRecords = true;
+  setMessage(elements.adminMessage, "正在读取当前任务的签到名单...");
+  showLoading("正在读取当前任务的签到名单...");
+  try {
+    const params = new URLSearchParams({ taskId: state.selectedTaskId });
+    if (elements.dateFilter.value) params.set("date", elements.dateFilter.value);
+    const payload = await fetchJson(`/api/admin/records?${params}`, {
+      headers: authHeaders(),
     });
     state.records = payload.records || [];
     renderStats(payload);
     renderRecords();
+    const taskName = payload.task ? payload.task.name : "当前任务";
     setMessage(
       elements.adminMessage,
-      date ? `已加载 ${date} 的记录。` : "已加载全部日期的记录。",
+      `已加载“${taskName}”的 ${state.records.length} 条签到记录。`,
       "success"
     );
   } catch (error) {
@@ -149,7 +263,7 @@ async function loadRecords() {
       setMessage(elements.adminMessage, error.message, "error");
     }
   } finally {
-    state.loading = false;
+    state.loadingRecords = false;
     hideLoading();
   }
 }
@@ -186,12 +300,12 @@ function renderRecords() {
   const records = visibleRecords();
   elements.recordsBody.textContent = "";
   elements.emptyState.hidden = records.length > 0;
-
   const fragment = document.createDocumentFragment();
   for (const record of records) {
     const row = document.createElement("tr");
     row.appendChild(createCell(record.date));
     row.appendChild(createCell(record.checkinTime));
+    row.appendChild(createCell(record.taskName));
     row.appendChild(createCell(record.studentId));
     row.appendChild(createCell(record.name));
 
@@ -222,10 +336,12 @@ function csvCell(value) {
 function exportCsv() {
   const records = visibleRecords();
   if (records.length === 0) {
-    setMessage(elements.adminMessage, "当前没有可导出的记录。", "warning");
+    setMessage(elements.adminMessage, "当前任务没有可导出的记录。", "warning");
     return;
   }
+  const task = state.tasks.find((item) => item.id === state.selectedTaskId);
   const headers = [
+    "签到任务",
     "日期",
     "签到时间",
     "学号",
@@ -242,6 +358,7 @@ function exportCsv() {
   for (const record of records) {
     lines.push(
       [
+        record.taskName,
         record.date,
         record.checkinTime,
         record.studentId,
@@ -264,7 +381,7 @@ function exportCsv() {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = `签到记录_${elements.dateFilter.value || "全部日期"}.csv`;
+  link.download = `${task ? task.name : "签到任务"}_${elements.dateFilter.value || "全部日期"}.csv`;
   document.body.appendChild(link);
   link.click();
   link.remove();
@@ -274,33 +391,39 @@ function exportCsv() {
 
 function logout() {
   showLogin("");
-  elements.adminPassword.focus();
 }
 
 elements.loginForm.addEventListener("submit", login);
+elements.createTaskForm.addEventListener("submit", createTask);
 elements.reloadButton.addEventListener("click", loadRecords);
 elements.exportButton.addEventListener("click", exportCsv);
 elements.logoutButton.addEventListener("click", logout);
 elements.searchInput.addEventListener("input", renderRecords);
-
+elements.taskSelect.addEventListener("change", () => {
+  state.selectedTaskId = elements.taskSelect.value;
+  elements.searchInput.value = "";
+  loadRecords();
+});
 elements.allButton.addEventListener("click", () => {
   elements.dateFilter.value = "";
   elements.searchInput.value = "";
   loadRecords();
 });
-
 elements.dateFilter.addEventListener("change", () => {
   elements.searchInput.value = "";
   loadRecords();
 });
 
 (async () => {
-  if (!elements.dateFilter.value) {
-    elements.dateFilter.value = todayString();
-  }
+  if (!elements.dateFilter.value) elements.dateFilter.value = todayString();
   if (state.token) {
     showDashboard();
-    await loadRecords();
+    try {
+      await loadTasks();
+    } catch (error) {
+      if (error.status === 401) showLogin("管理员登录已过期，请重新登录。");
+      else setMessage(elements.adminMessage, error.message, "error");
+    }
   } else {
     showLogin("");
   }
