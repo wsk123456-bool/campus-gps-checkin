@@ -165,6 +165,7 @@ function zonedNow(date = new Date()) {
     date: `${values.year}-${values.month}-${values.day}`,
     time: `${values.hour}:${values.minute}:${values.second}`,
     minute: `${values.hour}:${values.minute}`,
+    localMinute: `${values.year}-${values.month}-${values.day}T${values.hour}:${values.minute}`,
   };
 }
 
@@ -182,23 +183,41 @@ function haversineMeters(lat1, lng1, lat2, lng2) {
   return 2 * earthRadius * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
-function taskIsOpen(task, minute) {
-  return minute >= task.startTime && minute <= task.endTime;
+function taskState(task, localMinute) {
+  if (localMinute < task.startAt) return "not_started";
+  if (localMinute > task.endAt) return "ended";
+  return "open";
 }
 
 function publicTask(task, now) {
+  const state = taskState(task, now.localMinute);
   return {
     id: task.id,
     name: task.name,
-    startTime: task.startTime,
-    endTime: task.endTime,
+    startAt: task.startAt,
+    endAt: task.endAt,
     center: {
       latitude: task.latitude,
       longitude: task.longitude,
       radiusMeters: task.radiusMeters,
     },
-    isOpen: taskIsOpen(task, now.minute),
+    state,
+    isOpen: state === "open",
     createdAt: task.createdAt,
+  };
+}
+
+function adminTask(task, recordCount) {
+  return {
+    id: task.id,
+    name: task.name,
+    startAt: task.startAt,
+    endAt: task.endAt,
+    latitude: task.latitude,
+    longitude: task.longitude,
+    radiusMeters: task.radiusMeters,
+    createdAt: task.createdAt,
+    recordCount,
   };
 }
 
@@ -277,18 +296,23 @@ function requireAdmin(req) {
 
 function validateTaskInput(body) {
   const name = cleanText(body.name, 50);
-  const startTime = cleanText(body.startTime, 5);
-  const endTime = cleanText(body.endTime, 5);
+  const startAt = cleanText(body.startAt, 16);
+  const endAt = cleanText(body.endAt, 16);
   const latitude = Number(body.latitude);
   const longitude = Number(body.longitude);
   const radiusMeters = Number(body.radiusMeters);
   if (name.length < 1) throw new HttpError(400, "INVALID_TASK_NAME", "请填写签到任务名称");
+  const dateTimePattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
   if (
-    !/^\d{2}:\d{2}$/.test(startTime) ||
-    !/^\d{2}:\d{2}$/.test(endTime) ||
-    startTime >= endTime
+    !dateTimePattern.test(startAt) ||
+    !dateTimePattern.test(endAt) ||
+    startAt >= endAt
   ) {
-    throw new HttpError(400, "INVALID_TIME_RANGE", "签到时间必须使用 HH:mm 且开始早于结束");
+    throw new HttpError(
+      400,
+      "INVALID_TIME_RANGE",
+      "签到起止时间格式不正确，且结束时间必须晚于开始时间"
+    );
   }
   if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90) {
     throw new HttpError(400, "INVALID_LATITUDE", "中心纬度必须在 -90 到 90 之间");
@@ -306,7 +330,7 @@ function validateTaskInput(body) {
   if (!Number.isFinite(radiusMeters) || radiusMeters < 1 || radiusMeters > 5000) {
     throw new HttpError(400, "INVALID_RADIUS", "允许半径必须在 1 到 5000 米之间");
   }
-  return { name, startTime, endTime, latitude, longitude, radiusMeters };
+  return { name, startAt, endAt, latitude, longitude, radiusMeters };
 }
 
 async function handleCheckin(req, res) {
@@ -327,11 +351,19 @@ async function handleCheckin(req, res) {
   if (!task) throw new HttpError(404, "TASK_NOT_FOUND", "这个签到任务不存在");
 
   const now = zonedNow();
-  if (!taskIsOpen(task, now.minute)) {
+  const currentTaskState = taskState(task, now.localMinute);
+  if (currentTaskState === "not_started") {
     throw new HttpError(
       403,
-      "OUTSIDE_CHECKIN_TIME",
-      `当前任务不允许签到，时间是 ${task.startTime}-${task.endTime}`
+      "TASK_NOT_STARTED",
+      "签到时间未开放，请到任务开始时间后再签到"
+    );
+  }
+  if (currentTaskState === "ended") {
+    throw new HttpError(
+      403,
+      "TASK_ENDED",
+      "该签到任务已经到期结束，不能再提交签到"
     );
   }
   if (manual && !ALLOW_MANUAL) {
@@ -434,9 +466,20 @@ async function handleAdminTasks(req, res) {
     const withCounts = [];
     for (const task of tasks) {
       const records = await storage.listRecords(task.id);
-      withCounts.push({ ...task, recordCount: records.length });
+      withCounts.push(adminTask(task, records.length));
     }
     return sendJson(res, 200, { ok: true, tasks: withCounts });
+  }
+  if (req.method === "DELETE") {
+    const url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
+    const taskId = (url.searchParams.get("taskId") || "").trim();
+    if (!taskId) throw new HttpError(400, "TASK_REQUIRED", "请选择要删除的签到任务");
+    const deleted = await storage.deleteTask(taskId);
+    if (!deleted) throw new HttpError(404, "TASK_NOT_FOUND", "签到任务不存在");
+    return sendJson(res, 200, {
+      ok: true,
+      message: "签到任务及其全部签到记录已删除",
+    });
   }
   const body = await readJsonBody(req);
   const input = validateTaskInput(body);
@@ -444,7 +487,7 @@ async function handleAdminTasks(req, res) {
   return sendJson(res, 201, {
     ok: true,
     message: "签到任务创建成功",
-    task,
+    task: adminTask(task, 0),
   });
 }
 
@@ -463,7 +506,7 @@ async function handleAdminRecords(req, res, url) {
   );
   sendJson(res, 200, {
     ok: true,
-    task,
+    task: adminTask(task, records.length),
     date: date || "",
     count: records.length,
     normal: records.filter((record) => record.status === "正常").length,
@@ -542,7 +585,9 @@ const server = http.createServer(async (req, res) => {
       return await handleAdminLogin(req, res);
     }
     if (
-      (req.method === "GET" || req.method === "POST") &&
+      (req.method === "GET" ||
+        req.method === "POST" ||
+        req.method === "DELETE") &&
       url.pathname === "/api/admin/tasks"
     ) {
       return await handleAdminTasks(req, res);

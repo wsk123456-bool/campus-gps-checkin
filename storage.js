@@ -102,15 +102,31 @@ function generateTaskId() {
 }
 
 function cleanTask(task) {
+  let startAt = String(task.startAt || "");
+  let endAt = String(task.endAt || "");
+  if ((!startAt || !endAt) && task.startTime && task.endTime && task.createdAt) {
+    const created = new Date(task.createdAt);
+    if (!Number.isNaN(created.getTime())) {
+      const day = new Intl.DateTimeFormat("en-CA", {
+        timeZone: process.env.TIME_ZONE || "Asia/Shanghai",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }).format(created);
+      startAt = `${day}T${String(task.startTime)}`;
+      endAt = `${day}T${String(task.endTime)}`;
+    }
+  }
   return {
     id: String(task.id || ""),
     name: String(task.name || ""),
-    startTime: String(task.startTime || ""),
-    endTime: String(task.endTime || ""),
+    startAt,
+    endAt,
     latitude: Number(task.latitude),
     longitude: Number(task.longitude),
     radiusMeters: Number(task.radiusMeters),
     createdAt: String(task.createdAt || ""),
+    storageRecordId: String(task.storageRecordId || ""),
   };
 }
 
@@ -208,17 +224,28 @@ async function createFeishuRecord(tableId, fields) {
   return data.record?.record_id || "";
 }
 
+async function deleteFeishuRecord(tableId, recordId) {
+  const app = encodeURIComponent(FEISHU_APP_TOKEN);
+  const table = encodeURIComponent(tableId);
+  const record = encodeURIComponent(recordId);
+  await feishuRequest(
+    `/open-apis/bitable/v1/apps/${app}/tables/${table}/records/${record}`,
+    { method: "DELETE" }
+  );
+}
+
 function normalizeFeishuTask(item) {
   const fields = item.fields || {};
   return cleanTask({
     id: fieldText(fields[TASK_FIELDS.id]),
     name: fieldText(fields[TASK_FIELDS.name]),
-    startTime: fieldText(fields[TASK_FIELDS.startTime]),
-    endTime: fieldText(fields[TASK_FIELDS.endTime]),
+    startAt: fieldText(fields[TASK_FIELDS.startTime]),
+    endAt: fieldText(fields[TASK_FIELDS.endTime]),
     latitude: fieldText(fields[TASK_FIELDS.latitude]),
     longitude: fieldText(fields[TASK_FIELDS.longitude]),
     radiusMeters: fieldText(fields[TASK_FIELDS.radius]),
     createdAt: fieldText(fields[TASK_FIELDS.createdAt]),
+    storageRecordId: item.record_id || "",
   });
 }
 
@@ -280,15 +307,56 @@ async function createTask(input) {
     await createFeishuRecord(FEISHU_TASK_TABLE_ID, {
       [TASK_FIELDS.id]: task.id,
       [TASK_FIELDS.name]: task.name,
-      [TASK_FIELDS.startTime]: task.startTime,
-      [TASK_FIELDS.endTime]: task.endTime,
+      [TASK_FIELDS.startTime]: task.startAt,
+      [TASK_FIELDS.endTime]: task.endAt,
       [TASK_FIELDS.latitude]: String(task.latitude),
       [TASK_FIELDS.longitude]: String(task.longitude),
       [TASK_FIELDS.radius]: String(task.radiusMeters),
       [TASK_FIELDS.createdAt]: task.createdAt,
     });
+    const saved = await listTasks();
+    const persisted = saved.find((item) => item.id === task.id);
+    if (persisted) task.storageRecordId = persisted.storageRecordId;
   }
   return task;
+}
+
+async function deleteTask(taskId) {
+  const task = await getTask(taskId);
+  if (!task) return false;
+  const store = getBlobStore();
+  if (store) {
+    const recordList = await store.list({ prefix: `record/${taskId}/` });
+    for (const blob of recordList.blobs || []) {
+      await store.delete(blob.key);
+    }
+    const claimList = await store.list({ prefix: `claim/${taskId}/` });
+    for (const blob of claimList.blobs || []) {
+      await store.delete(blob.key);
+    }
+    await store.delete(`task/${taskId}`);
+    return true;
+  }
+  if (MOCK_MODE) {
+    memory.tasks = memory.tasks.filter((item) => item.id !== taskId);
+    memory.records = memory.records.filter((record) => record.taskId !== taskId);
+    for (const key of [...memory.claims]) {
+      if (key.startsWith(`${taskId}:`)) memory.claims.delete(key);
+    }
+    return true;
+  }
+
+  const records = await listFeishuRecords(FEISHU_TABLE_ID);
+  for (const item of records) {
+    const normalized = normalizeFeishuRecord(item);
+    if (normalized.taskId === taskId && normalized.recordId) {
+      await deleteFeishuRecord(FEISHU_TABLE_ID, normalized.recordId);
+    }
+  }
+  if (task.storageRecordId) {
+    await deleteFeishuRecord(FEISHU_TASK_TABLE_ID, task.storageRecordId);
+  }
+  return true;
 }
 
 async function listRecords(taskId) {
@@ -409,6 +477,7 @@ module.exports = {
   listTasks,
   getTask,
   createTask,
+  deleteTask,
   listRecords,
   hasCheckedIn,
   claimCheckin,

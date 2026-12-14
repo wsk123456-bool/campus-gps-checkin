@@ -12,13 +12,9 @@ const elements = {
   taskNameInput: document.getElementById("taskNameInput"),
   taskStartInput: document.getElementById("taskStartInput"),
   taskEndInput: document.getElementById("taskEndInput"),
+  taskLatInput: document.getElementById("taskLatInput"),
+  taskLngInput: document.getElementById("taskLngInput"),
   taskRadiusInput: document.getElementById("taskRadiusInput"),
-  adminLocateButton: document.getElementById("adminLocateButton"),
-  adminLocationStatus: document.getElementById("adminLocationStatus"),
-  adminLocationHelp: document.getElementById("adminLocationHelp"),
-  adminOpenBrowserButton: document.getElementById("adminOpenBrowserButton"),
-  adminCopyLinkButton: document.getElementById("adminCopyLinkButton"),
-  adminCopyMessage: document.getElementById("adminCopyMessage"),
   createTaskMessage: document.getElementById("createTaskMessage"),
   taskOverviewBody: document.getElementById("taskOverviewBody"),
   taskSelect: document.getElementById("taskSelect"),
@@ -36,6 +32,10 @@ const elements = {
   statManual: document.getElementById("statManual"),
   loadingOverlay: document.getElementById("loadingOverlay"),
   loadingText: document.getElementById("loadingText"),
+  deleteDialog: document.getElementById("deleteDialog"),
+  deleteDialogText: document.getElementById("deleteDialogText"),
+  deleteCancelButton: document.getElementById("deleteCancelButton"),
+  deleteConfirmButton: document.getElementById("deleteConfirmButton"),
 };
 
 const state = {
@@ -44,8 +44,7 @@ const state = {
   selectedTaskId: "",
   records: [],
   loadingRecords: false,
-  adminPosition: null,
-  locatingAdmin: false,
+  pendingDelete: null,
 };
 
 class ApiError extends Error {
@@ -110,106 +109,28 @@ function showDashboard() {
   elements.dashboard.hidden = false;
 }
 
-function setAdminLocationStatus(text, type = "") {
-  elements.adminLocationStatus.textContent = text;
-  elements.adminLocationStatus.className = `picker-status${type ? ` ${type}` : ""}`;
+function pad(value) {
+  return String(value).padStart(2, "0");
 }
 
-function showAdminLocationHelp() {
-  elements.adminLocationHelp.hidden = false;
-  elements.adminCopyMessage.textContent = "";
+function toDateTimeInput(date) {
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(
+    date.getHours()
+  )}:${pad(date.getMinutes())}`;
 }
 
-function hideAdminLocationHelp() {
-  elements.adminLocationHelp.hidden = true;
+function setDefaultTaskTimes() {
+  if (elements.taskStartInput.value && elements.taskEndInput.value) return;
+  const start = new Date();
+  start.setSeconds(0, 0);
+  const end = new Date(start.getTime() + 30 * 60 * 1000);
+  elements.taskStartInput.value = toDateTimeInput(start);
+  elements.taskEndInput.value = toDateTimeInput(end);
 }
 
-async function copyAdminUrl() {
-  const url = window.location.href;
-  try {
-    if (navigator.clipboard && window.isSecureContext) {
-      await navigator.clipboard.writeText(url);
-    } else {
-      const temp = document.createElement("textarea");
-      temp.value = url;
-      temp.setAttribute("readonly", "");
-      temp.style.position = "fixed";
-      temp.style.opacity = "0";
-      document.body.appendChild(temp);
-      temp.select();
-      document.execCommand("copy");
-      temp.remove();
-    }
-    elements.adminCopyMessage.textContent = "网址已复制，请到系统浏览器或 Chrome 粘贴打开";
-  } catch {
-    elements.adminCopyMessage.textContent = "复制失败，请分享当前页面后复制链接";
-  }
-}
-
-function tryOpenSystemBrowser() {
-  if (!/Android/i.test(navigator.userAgent || "")) {
-    elements.adminCopyMessage.textContent = "请复制网址到 Chrome 或系统浏览器打开";
-    return;
-  }
-  const target = `${window.location.host}${window.location.pathname}${window.location.search}${window.location.hash}`;
-  window.location.href = `intent://${target}#Intent;scheme=https;end`;
-}
-
-function locateAdminPosition() {
-  if (state.locatingAdmin) return;
-  if (!navigator.geolocation) {
-    state.adminPosition = null;
-    setAdminLocationStatus("当前浏览器不支持定位，请使用手机系统浏览器或 Chrome。", "error");
-    showAdminLocationHelp();
-    return;
-  }
-  const localHost = ["localhost", "127.0.0.1", "::1"].includes(window.location.hostname);
-  const secure =
-    Boolean(window.isSecureContext) ||
-    window.location.protocol === "https:" ||
-    localHost;
-  if (!secure) {
-    state.adminPosition = null;
-    setAdminLocationStatus("管理员定位需要 HTTPS。", "error");
-    showAdminLocationHelp();
-    return;
-  }
-  state.locatingAdmin = true;
-  elements.adminLocateButton.disabled = true;
-  elements.adminLocateButton.textContent = "正在识别管理员位置...";
-  setAdminLocationStatus("请允许定位，并确认你正站在学生应签到的位置。");
-  navigator.geolocation.getCurrentPosition(
-    (position) => {
-      state.locatingAdmin = false;
-      elements.adminLocateButton.disabled = false;
-      elements.adminLocateButton.textContent = "重新识别管理员当前位置";
-      hideAdminLocationHelp();
-      state.adminPosition = {
-        latitude: position.coords.latitude,
-        longitude: position.coords.longitude,
-        accuracy: Number(position.coords.accuracy || 0),
-      };
-      setAdminLocationStatus(
-        `已识别当前位置，精度约 ${Math.round(state.adminPosition.accuracy)} 米。新建任务会以这里为签到中心。`,
-        "success"
-      );
-    },
-    (error) => {
-      state.locatingAdmin = false;
-      state.adminPosition = null;
-      elements.adminLocateButton.disabled = false;
-      elements.adminLocateButton.textContent = "识别管理员当前位置";
-      let text = "定位失败，请重试。";
-      if (error && error.code === 1) {
-        text = "定位权限被拒绝。请允许浏览器使用位置，或复制网址到系统浏览器操作。";
-      } else if (error && error.code === 3) {
-        text = "定位超时，请到开阔处重新识别。";
-      }
-      setAdminLocationStatus(text, "error");
-      showAdminLocationHelp();
-    },
-    { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 }
-  );
+function formatDateTime(value) {
+  if (!value) return "--";
+  return String(value).replace("T", " ");
 }
 
 function todayString() {
@@ -241,7 +162,6 @@ async function login(event) {
     elements.adminPassword.value = "";
     setMessage(elements.loginMessage, "");
     showDashboard();
-    locateAdminPosition();
     await loadTasks();
   } catch (error) {
     setMessage(elements.loginMessage, error.message, "error");
@@ -268,13 +188,25 @@ function renderTaskOptions() {
   elements.taskSelect.value = state.selectedTaskId;
 }
 
+function openDeleteDialog(task) {
+  state.pendingDelete = task;
+  elements.deleteDialogText.textContent = `将删除任务“${task.name}”。该任务现有的 ${task.recordCount || 0} 条签到记录也会同时永久删除，删除后无法恢复。`;
+  elements.deleteDialog.hidden = false;
+  elements.deleteCancelButton.focus();
+}
+
+function closeDeleteDialog() {
+  state.pendingDelete = null;
+  elements.deleteDialog.hidden = true;
+}
+
 function renderTaskOverview() {
   elements.taskOverviewBody.textContent = "";
   for (const task of state.tasks) {
     const row = document.createElement("tr");
     [
       task.name,
-      `${task.startTime}-${task.endTime}`,
+      `${formatDateTime(task.startAt)} 至 ${formatDateTime(task.endAt)}`,
       `${task.radiusMeters} 米`,
       `${task.recordCount || 0} 人`,
     ].forEach((value) => {
@@ -282,6 +214,14 @@ function renderTaskOverview() {
       cell.textContent = value;
       row.appendChild(cell);
     });
+    const actionCell = document.createElement("td");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "row-delete-button";
+    button.textContent = "删除";
+    button.addEventListener("click", () => openDeleteDialog(task));
+    actionCell.appendChild(button);
+    row.appendChild(actionCell);
     elements.taskOverviewBody.appendChild(row);
   }
 }
@@ -301,21 +241,12 @@ async function loadTasks() {
 
 async function createTask(event) {
   event.preventDefault();
-  if (!state.adminPosition) {
-    setMessage(
-      elements.createTaskMessage,
-      "请先点击“识别管理员当前位置”，成功后才能创建签到任务。",
-      "error"
-    );
-    setAdminLocationStatus("还没有取得管理员位置，请先允许定位。", "error");
-    return;
-  }
   const payload = {
     name: elements.taskNameInput.value.trim(),
-    startTime: elements.taskStartInput.value,
-    endTime: elements.taskEndInput.value,
-    latitude: state.adminPosition.latitude,
-    longitude: state.adminPosition.longitude,
+    startAt: elements.taskStartInput.value,
+    endAt: elements.taskEndInput.value,
+    latitude: Number(elements.taskLatInput.value),
+    longitude: Number(elements.taskLngInput.value),
     radiusMeters: Number(elements.taskRadiusInput.value),
   };
   setMessage(elements.createTaskMessage, "");
@@ -344,9 +275,7 @@ async function createTask(event) {
       "success"
     );
     setMessage(elements.adminMessage, `已切换到新任务“${result.task.name}”。`, "success");
-    window.setTimeout(() => {
-      loadTasks().catch(() => {});
-    }, 35000);
+    window.setTimeout(() => loadTasks().catch(() => {}), 35000);
   } catch (error) {
     if (error.status === 401) {
       showLogin("管理员登录已过期，请重新登录。");
@@ -354,6 +283,45 @@ async function createTask(event) {
       setMessage(elements.createTaskMessage, error.message, "error");
     }
   } finally {
+    hideLoading();
+  }
+}
+
+async function confirmDeleteTask() {
+  const task = state.pendingDelete;
+  if (!task) return;
+  showLoading("正在删除任务和签到记录...");
+  elements.deleteConfirmButton.disabled = true;
+  try {
+    await fetchJson(`/api/admin/tasks?taskId=${encodeURIComponent(task.id)}`, {
+      method: "DELETE",
+      headers: authHeaders(),
+    });
+    state.tasks = state.tasks.filter((item) => item.id !== task.id);
+    if (state.selectedTaskId === task.id) {
+      state.selectedTaskId = state.tasks[0] ? state.tasks[0].id : "";
+      state.records = [];
+    }
+    closeDeleteDialog();
+    renderTaskOverview();
+    renderTaskOptions();
+    renderStats();
+    renderRecords();
+    setMessage(
+      elements.adminMessage,
+      `已删除“${task.name}”及其全部签到记录。`,
+      "success"
+    );
+    if (state.selectedTaskId) await loadRecords();
+  } catch (error) {
+    if (error.status === 401) {
+      closeDeleteDialog();
+      showLogin("管理员登录已过期，请重新登录。");
+    } else {
+      elements.deleteDialogText.textContent = `删除失败：${error.message}`;
+    }
+  } finally {
+    elements.deleteConfirmButton.disabled = false;
     hideLoading();
   }
 }
@@ -523,10 +491,9 @@ function logout() {
 }
 
 elements.loginForm.addEventListener("submit", login);
-elements.adminLocateButton.addEventListener("click", locateAdminPosition);
-elements.adminCopyLinkButton.addEventListener("click", copyAdminUrl);
-elements.adminOpenBrowserButton.addEventListener("click", tryOpenSystemBrowser);
 elements.createTaskForm.addEventListener("submit", createTask);
+elements.deleteCancelButton.addEventListener("click", closeDeleteDialog);
+elements.deleteConfirmButton.addEventListener("click", confirmDeleteTask);
 elements.reloadButton.addEventListener("click", loadRecords);
 elements.exportButton.addEventListener("click", exportCsv);
 elements.logoutButton.addEventListener("click", logout);
@@ -548,9 +515,9 @@ elements.dateFilter.addEventListener("change", () => {
 
 (async () => {
   if (!elements.dateFilter.value) elements.dateFilter.value = todayString();
+  setDefaultTaskTimes();
   if (state.token) {
     showDashboard();
-    locateAdminPosition();
     try {
       await loadTasks();
     } catch (error) {

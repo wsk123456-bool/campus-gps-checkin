@@ -774,7 +774,7 @@ textarea:focus {
 
 .task-create-form {
   display: grid;
-  grid-template-columns: minmax(190px, 1.5fr) repeat(2, 130px) 120px minmax(230px, 1.2fr) auto;
+  grid-template-columns: minmax(180px, 1.35fr) repeat(2, minmax(185px, 1fr)) repeat(3, 115px) auto;
   gap: 11px;
   align-items: end;
   margin-top: 17px;
@@ -830,6 +830,61 @@ textarea:focus {
   min-height: 44px;
   padding-inline: 10px;
   font-size: 12.5px;
+}
+
+.button.danger {
+  color: #fff;
+  background: #c73737;
+  box-shadow: 0 10px 24px rgba(199, 55, 55, 0.2);
+}
+
+.row-delete-button {
+  min-height: 34px;
+  padding: 0 11px;
+  border-radius: 10px;
+  color: #b52b2b;
+  background: #fff0f0;
+  border: 1px solid #ffd0d0;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.confirm-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(18, 29, 53, 0.58);
+  backdrop-filter: blur(5px);
+}
+
+.confirm-dialog {
+  width: min(430px, 100%);
+  padding: 23px;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 24px 80px rgba(14, 28, 60, 0.3);
+}
+
+.confirm-dialog h2 {
+  margin: 0 0 9px;
+  font-size: 21px;
+}
+
+.confirm-text {
+  margin: 0;
+  color: #59657b;
+  font-size: 13.5px;
+  line-height: 1.7;
+}
+
+.confirm-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 20px;
 }
 
 .task-overview-wrap {

@@ -128,18 +128,39 @@ function currentServerDate() {
 
 function liveStatus() {
   if (!state.config) {
-    return { date: "--", time: "--:--:--", minute: "--:--" };
+    return {
+      date: "--",
+      time: "--:--:--",
+      minute: "--:--",
+      localMinute: "--",
+    };
   }
   const parts = zonedParts(currentServerDate());
   return {
     date: `${parts.year}-${parts.month}-${parts.day}`,
     time: `${parts.hour}:${parts.minute}:${parts.second}`,
     minute: `${parts.hour}:${parts.minute}`,
+    localMinute: `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`,
   };
 }
 
 function taskIsOpen(task, minute) {
-  return minute >= task.startTime && minute <= task.endTime;
+  return minute >= task.startAt && minute <= task.endAt;
+}
+
+function getTaskState(task, minute) {
+  if (minute < task.startAt) return "not_started";
+  if (minute > task.endAt) return "ended";
+  return "open";
+}
+
+function formatTaskRange(task) {
+  const start = task.startAt.replace("T", " ");
+  const end =
+    task.endAt.slice(0, 10) === task.startAt.slice(0, 10)
+      ? task.endAt.slice(11)
+      : task.endAt.replace("T", " ");
+  return `${start} 至 ${end}`;
 }
 
 function selectedTask() {
@@ -147,11 +168,20 @@ function selectedTask() {
 }
 
 function updateTaskCard(button, task, minute) {
-  const open = taskIsOpen(task, minute);
+  const taskState = getTaskState(task, minute);
   const checked = state.checkedInTaskIds.has(task.id);
   const status = button.querySelector("[data-role='status']");
-  status.textContent = checked ? "已签到" : open ? "进行中" : "未开放";
-  status.className = `task-status ${checked ? "done" : open ? "open" : "closed"}`;
+  const label = checked
+    ? "已签到"
+    : taskState === "open"
+      ? "进行中"
+      : taskState === "ended"
+        ? "已结束"
+        : "未开始";
+  status.textContent = label;
+  status.className = `task-status ${
+    checked ? "done" : taskState === "open" ? "open" : "closed"
+  }`;
   button.classList.toggle("selected", task.id === state.selectedTaskId);
   button.classList.toggle("done", checked);
 }
@@ -174,7 +204,7 @@ function createTaskCard(task, minute) {
 
   const detail = document.createElement("span");
   detail.className = "task-option-detail";
-  detail.textContent = `${task.startTime}-${task.endTime} · 半径 ${task.center.radiusMeters} 米`;
+  detail.textContent = `${formatTaskRange(task)} · 半径 ${task.center.radiusMeters} 米`;
 
   button.appendChild(top);
   button.appendChild(detail);
@@ -194,7 +224,7 @@ function renderTaskList() {
   }
   const current = liveStatus();
   for (const task of state.tasks) {
-    elements.taskList.appendChild(createTaskCard(task, current.minute));
+    elements.taskList.appendChild(createTaskCard(task, current.localMinute));
   }
 }
 
@@ -204,7 +234,7 @@ function renderSelectedTask() {
   const cards = elements.taskList.querySelectorAll(".task-option");
   for (const card of cards) {
     const item = state.tasks.find((entry) => entry.id === card.dataset.taskId);
-    if (item) updateTaskCard(card, item, current.minute);
+    if (item) updateTaskCard(card, item, current.localMinute);
   }
 
   if (!task) {
@@ -216,7 +246,7 @@ function renderSelectedTask() {
   }
 
   elements.selectedTaskName.textContent = task.name;
-  elements.taskTimeRange.textContent = `${task.startTime} - ${task.endTime}`;
+  elements.taskTimeRange.textContent = formatTaskRange(task);
   elements.centerText.textContent = "以管理员设置的签到位置为中心";
   elements.radiusText.textContent = `允许半径 ${task.center.radiusMeters} 米`;
 }
@@ -227,7 +257,7 @@ function renderClockAndStatus() {
   elements.serverDate.textContent = current.date;
   elements.serverClock.textContent = current.time;
   const openCount = state.tasks.filter((task) =>
-    taskIsOpen(task, current.minute)
+    taskIsOpen(task, current.localMinute)
   ).length;
   elements.timeBadge.textContent =
     state.tasks.length === 0
@@ -242,7 +272,7 @@ function renderClockAndStatus() {
   const task = selectedTask();
   const available =
     task &&
-    taskIsOpen(task, current.minute) &&
+    taskIsOpen(task, current.localMinute) &&
     !state.checkedInTaskIds.has(task.id);
   elements.submitButton.disabled = !available || state.submitting;
   elements.submitButton.textContent = state.submitting
@@ -331,7 +361,7 @@ async function loadConfig({ initial = false, preserveSelection = true } = {}) {
       state.tasks.some((task) => task.id === state.selectedTaskId);
     if (!stillExists) {
       const firstOpen = state.tasks.find((task) =>
-        taskIsOpen(task, current.minute)
+        taskIsOpen(task, current.localMinute)
       );
       state.selectedTaskId = (firstOpen || state.tasks[0] || {}).id || "";
     }
@@ -478,8 +508,13 @@ async function submitCheckin() {
     return;
   }
   const current = liveStatus();
-  if (!taskIsOpen(task, current.minute)) {
-    setResult(`“${task.name}”只允许在 ${task.startTime}-${task.endTime} 签到。`, "error");
+  const currentTaskState = getTaskState(task, current.localMinute);
+  if (currentTaskState === "not_started") {
+    setResult(`“${task.name}”的签到时间还未开放。`, "error");
+    return;
+  }
+  if (currentTaskState === "ended") {
+    setResult(`“${task.name}”已经到期结束，不能再提交签到。`, "error");
     return;
   }
 
