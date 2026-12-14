@@ -18,6 +18,10 @@ const elements = {
   radiusText: document.getElementById("radiusText"),
   locationMessage: document.getElementById("locationMessage"),
   locateButton: document.getElementById("locateButton"),
+  locationHelp: document.getElementById("locationHelp"),
+  locationHelpText: document.getElementById("locationHelpText"),
+  copyLinkButton: document.getElementById("copyLinkButton"),
+  copyMessage: document.getElementById("copyMessage"),
   manualToggle: document.getElementById("manualToggle"),
   manualPanel: document.getElementById("manualPanel"),
   manualNote: document.getElementById("manualNote"),
@@ -361,6 +365,38 @@ function enableManual(reason) {
   setMessage(elements.locationMessage, reason, "warning");
 }
 
+function showLocationHelp(message) {
+  elements.locationHelp.hidden = false;
+  if (message) elements.locationHelpText.textContent = message;
+  elements.copyMessage.textContent = "";
+}
+
+function hideLocationHelp() {
+  elements.locationHelp.hidden = true;
+}
+
+async function copyCurrentUrl() {
+  const url = window.location.href;
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(url);
+    } else {
+      const temp = document.createElement("textarea");
+      temp.value = url;
+      temp.setAttribute("readonly", "");
+      temp.style.position = "fixed";
+      temp.style.opacity = "0";
+      document.body.appendChild(temp);
+      temp.select();
+      document.execCommand("copy");
+      temp.remove();
+    }
+    elements.copyMessage.textContent = "网址已复制，请到系统浏览器粘贴打开";
+  } catch {
+    elements.copyMessage.textContent = "复制失败，请长按地址栏或分享页面后复制链接";
+  }
+}
+
 function locatePosition() {
   if (state.locating) return;
   if (!state.config) {
@@ -397,6 +433,7 @@ function locatePosition() {
       state.locating = false;
       elements.locateButton.disabled = false;
       elements.locateButton.textContent = "重新获取当前位置";
+      hideLocationHelp();
       renderLocation();
     },
     (error) => {
@@ -410,6 +447,15 @@ function locatePosition() {
       elements.accuracy.textContent = "--";
       elements.distance.textContent = "--";
       enableManual(locationErrorMessage(error));
+      if (error && error.code === 1) {
+        showLocationHelp(
+          "QQ 或浏览器已经拒绝网页定位。请先允许 QQ 使用手机位置；如果仍被拒绝，请复制网址到系统浏览器或 Chrome 打开。"
+        );
+      } else if (error && (error.code === 2 || error.code === 3)) {
+        showLocationHelp(
+          "当前没有取得有效位置。可以刷新定位、换到窗边或开阔处，也可以复制网址到系统浏览器再试。"
+        );
+      }
     },
     { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 }
   );
@@ -503,6 +549,7 @@ async function submitCheckin() {
 }
 
 elements.locateButton.addEventListener("click", locatePosition);
+elements.copyLinkButton.addEventListener("click", copyCurrentUrl);
 elements.manualToggle.addEventListener("change", () => {
   elements.manualPanel.hidden = !elements.manualToggle.checked;
   if (elements.manualToggle.checked) elements.manualNote.focus();

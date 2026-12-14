@@ -107,6 +107,17 @@
 
         <div id="locationMessage" class="message" role="status">尚未获取定位。</div>
         <button id="locateButton" class="button secondary" type="button">获取或刷新当前位置</button>
+        <div id="locationHelp" class="location-help" hidden>
+          <strong>QQ 内无法定位时这样处理</strong>
+          <p id="locationHelpText">如果手机已经允许 QQ 使用位置，但网页仍然提示权限被拒绝，请把本页复制到手机自带浏览器或 Chrome 打开。</p>
+          <ol>
+            <li>打开手机设置，找到“应用管理 → QQ → 权限”，允许使用位置信息。</li>
+            <li>回到本页，点击“重新获取当前位置”。</li>
+            <li>仍然不行时，复制网址，粘贴到系统浏览器或 Chrome，并在浏览器弹窗中点击“允许”。</li>
+          </ol>
+          <button id="copyLinkButton" class="button secondary" type="button">复制本页网址</button>
+          <span id="copyMessage" class="copy-message" role="status"></span>
+        </div>
       </section>
 
       <section class="card manual-card" aria-labelledby="manualTitle">

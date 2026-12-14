@@ -296,6 +296,13 @@ function validateTaskInput(body) {
   if (!Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
     throw new HttpError(400, "INVALID_LONGITUDE", "中心经度必须在 -180 到 180 之间");
   }
+  if (latitude === 0 && longitude === 0) {
+    throw new HttpError(
+      400,
+      "INVALID_CENTER",
+      "中心坐标不能是 0,0，请填写实际签到地点的经纬度"
+    );
+  }
   if (!Number.isFinite(radiusMeters) || radiusMeters < 1 || radiusMeters > 5000) {
     throw new HttpError(400, "INVALID_RADIUS", "允许半径必须在 1 到 5000 米之间");
   }
