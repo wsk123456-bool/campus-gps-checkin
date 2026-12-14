@@ -774,7 +774,7 @@ textarea:focus {
 
 .task-create-form {
   display: grid;
-  grid-template-columns: minmax(190px, 1.5fr) repeat(2, 130px) repeat(2, 150px) 120px auto;
+  grid-template-columns: minmax(190px, 1.5fr) repeat(2, 130px) 120px minmax(230px, 1.2fr) auto;
   gap: 11px;
   align-items: end;
   margin-top: 17px;
@@ -782,6 +782,38 @@ textarea:focus {
 
 .task-name-field {
   min-width: 0;
+}
+
+.admin-location-picker {
+  display: grid;
+  gap: 5px;
+  align-content: end;
+}
+
+.picker-label {
+  color: #48546b;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.admin-location-picker .button {
+  min-height: 44px;
+  padding-inline: 12px;
+}
+
+.picker-status {
+  min-height: 18px;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.picker-status.success {
+  color: var(--success);
+}
+
+.picker-status.error {
+  color: var(--danger);
 }
 
 .task-overview-wrap {
@@ -793,7 +825,7 @@ textarea:focus {
 
 .task-overview-table {
   width: 100%;
-  min-width: 760px;
+  min-width: 650px;
   border-collapse: collapse;
   font-size: 12.5px;
 }

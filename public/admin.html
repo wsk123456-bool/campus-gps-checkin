@@ -61,17 +61,14 @@
               <input id="taskEndInput" type="time" value="08:30">
             </label>
             <label class="field">
-              <span>中心纬度</span>
-              <input id="taskLatInput" type="number" step="0.000001" inputmode="decimal" placeholder="31.230400">
-            </label>
-            <label class="field">
-              <span>中心经度</span>
-              <input id="taskLngInput" type="number" step="0.000001" inputmode="decimal" placeholder="121.473700">
-            </label>
-            <label class="field">
               <span>允许半径（米）</span>
               <input id="taskRadiusInput" type="number" min="1" max="5000" value="100">
             </label>
+            <div class="admin-location-picker">
+              <span class="picker-label">签到中心位置</span>
+              <button id="adminLocateButton" class="button secondary" type="button">识别管理员当前位置</button>
+              <div id="adminLocationStatus" class="picker-status">登录后会自动识别当前位置。</div>
+            </div>
             <button id="createTaskButton" class="button primary" type="submit">创建签到任务</button>
           </form>
           <div id="createTaskMessage" class="message" role="status"></div>
@@ -81,7 +78,6 @@
                 <tr>
                   <th>任务名称</th>
                   <th>签到时段</th>
-                  <th>中心坐标</th>
                   <th>半径</th>
                   <th>已签到</th>
                 </tr>

@@ -176,13 +176,8 @@ function createTaskCard(task, minute) {
   detail.className = "task-option-detail";
   detail.textContent = `${task.startTime}-${task.endTime} · 半径 ${task.center.radiusMeters} 米`;
 
-  const coords = document.createElement("span");
-  coords.className = "task-option-coords";
-  coords.textContent = `${task.center.latitude.toFixed(6)}, ${task.center.longitude.toFixed(6)}`;
-
   button.appendChild(top);
   button.appendChild(detail);
-  button.appendChild(coords);
   button.addEventListener("click", () => selectTask(task.id));
   updateTaskCard(button, task, minute);
   return button;
@@ -222,8 +217,7 @@ function renderSelectedTask() {
 
   elements.selectedTaskName.textContent = task.name;
   elements.taskTimeRange.textContent = `${task.startTime} - ${task.endTime}`;
-  elements.centerText.textContent =
-    `${task.center.latitude.toFixed(6)}, ${task.center.longitude.toFixed(6)}`;
+  elements.centerText.textContent = "以管理员设置的签到位置为中心";
   elements.radiusText.textContent = `允许半径 ${task.center.radiusMeters} 米`;
 }
 

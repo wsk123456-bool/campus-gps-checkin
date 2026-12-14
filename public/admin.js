@@ -12,9 +12,9 @@ const elements = {
   taskNameInput: document.getElementById("taskNameInput"),
   taskStartInput: document.getElementById("taskStartInput"),
   taskEndInput: document.getElementById("taskEndInput"),
-  taskLatInput: document.getElementById("taskLatInput"),
-  taskLngInput: document.getElementById("taskLngInput"),
   taskRadiusInput: document.getElementById("taskRadiusInput"),
+  adminLocateButton: document.getElementById("adminLocateButton"),
+  adminLocationStatus: document.getElementById("adminLocationStatus"),
   createTaskMessage: document.getElementById("createTaskMessage"),
   taskOverviewBody: document.getElementById("taskOverviewBody"),
   taskSelect: document.getElementById("taskSelect"),
@@ -40,6 +40,8 @@ const state = {
   selectedTaskId: "",
   records: [],
   loadingRecords: false,
+  adminPosition: null,
+  locatingAdmin: false,
 };
 
 class ApiError extends Error {
@@ -104,6 +106,64 @@ function showDashboard() {
   elements.dashboard.hidden = false;
 }
 
+function setAdminLocationStatus(text, type = "") {
+  elements.adminLocationStatus.textContent = text;
+  elements.adminLocationStatus.className = `picker-status${type ? ` ${type}` : ""}`;
+}
+
+function locateAdminPosition() {
+  if (state.locatingAdmin) return;
+  if (!navigator.geolocation) {
+    state.adminPosition = null;
+    setAdminLocationStatus("当前浏览器不支持定位，请使用手机系统浏览器或 Chrome。", "error");
+    return;
+  }
+  const localHost = ["localhost", "127.0.0.1", "::1"].includes(window.location.hostname);
+  const secure =
+    Boolean(window.isSecureContext) ||
+    window.location.protocol === "https:" ||
+    localHost;
+  if (!secure) {
+    state.adminPosition = null;
+    setAdminLocationStatus("管理员定位需要 HTTPS。", "error");
+    return;
+  }
+  state.locatingAdmin = true;
+  elements.adminLocateButton.disabled = true;
+  elements.adminLocateButton.textContent = "正在识别管理员位置...";
+  setAdminLocationStatus("请允许定位，并确认你正站在学生应签到的位置。");
+  navigator.geolocation.getCurrentPosition(
+    (position) => {
+      state.locatingAdmin = false;
+      elements.adminLocateButton.disabled = false;
+      elements.adminLocateButton.textContent = "重新识别管理员当前位置";
+      state.adminPosition = {
+        latitude: position.coords.latitude,
+        longitude: position.coords.longitude,
+        accuracy: Number(position.coords.accuracy || 0),
+      };
+      setAdminLocationStatus(
+        `已识别当前位置，精度约 ${Math.round(state.adminPosition.accuracy)} 米。新建任务会以这里为签到中心。`,
+        "success"
+      );
+    },
+    (error) => {
+      state.locatingAdmin = false;
+      state.adminPosition = null;
+      elements.adminLocateButton.disabled = false;
+      elements.adminLocateButton.textContent = "识别管理员当前位置";
+      let text = "定位失败，请重试。";
+      if (error && error.code === 1) {
+        text = "定位权限被拒绝。请允许浏览器使用位置，或复制网址到系统浏览器操作。";
+      } else if (error && error.code === 3) {
+        text = "定位超时，请到开阔处重新识别。";
+      }
+      setAdminLocationStatus(text, "error");
+    },
+    { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 }
+  );
+}
+
 function todayString() {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Shanghai",
@@ -133,6 +193,7 @@ async function login(event) {
     elements.adminPassword.value = "";
     setMessage(elements.loginMessage, "");
     showDashboard();
+    locateAdminPosition();
     await loadTasks();
   } catch (error) {
     setMessage(elements.loginMessage, error.message, "error");
@@ -166,7 +227,6 @@ function renderTaskOverview() {
     [
       task.name,
       `${task.startTime}-${task.endTime}`,
-      `${task.latitude.toFixed(6)}, ${task.longitude.toFixed(6)}`,
       `${task.radiusMeters} 米`,
       `${task.recordCount || 0} 人`,
     ].forEach((value) => {
@@ -193,12 +253,21 @@ async function loadTasks() {
 
 async function createTask(event) {
   event.preventDefault();
+  if (!state.adminPosition) {
+    setMessage(
+      elements.createTaskMessage,
+      "请先点击“识别管理员当前位置”，成功后才能创建签到任务。",
+      "error"
+    );
+    setAdminLocationStatus("还没有取得管理员位置，请先允许定位。", "error");
+    return;
+  }
   const payload = {
     name: elements.taskNameInput.value.trim(),
     startTime: elements.taskStartInput.value,
     endTime: elements.taskEndInput.value,
-    latitude: Number(elements.taskLatInput.value),
-    longitude: Number(elements.taskLngInput.value),
+    latitude: state.adminPosition.latitude,
+    longitude: state.adminPosition.longitude,
     radiusMeters: Number(elements.taskRadiusInput.value),
   };
   setMessage(elements.createTaskMessage, "");
@@ -394,6 +463,7 @@ function logout() {
 }
 
 elements.loginForm.addEventListener("submit", login);
+elements.adminLocateButton.addEventListener("click", locateAdminPosition);
 elements.createTaskForm.addEventListener("submit", createTask);
 elements.reloadButton.addEventListener("click", loadRecords);
 elements.exportButton.addEventListener("click", exportCsv);
@@ -418,6 +488,7 @@ elements.dateFilter.addEventListener("change", () => {
   if (!elements.dateFilter.value) elements.dateFilter.value = todayString();
   if (state.token) {
     showDashboard();
+    locateAdminPosition();
     try {
       await loadTasks();
     } catch (error) {
