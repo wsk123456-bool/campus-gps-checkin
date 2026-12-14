@@ -3,6 +3,7 @@
 const serverless = require("serverless-http");
 const { connectLambda } = require("@netlify/blobs");
 const { server } = require("../../server");
+const { resetBlobContext } = require("../../storage");
 
 const handler = serverless(server, {
   binary: false,
@@ -11,6 +12,7 @@ const handler = serverless(server, {
 exports.handler = async (event, context) => {
   if (event && event.blobs) {
     connectLambda(event);
+    resetBlobContext();
   }
   const path = String(event.path || "/api");
   if (path.startsWith("/.netlify/functions/api")) {

@@ -552,12 +552,26 @@ const server = http.createServer(async (req, res) => {
     }
     return await serveStatic(req, res, url);
   } catch (error) {
-    if (!error.status) console.error("服务器错误:", error);
+    let status = error.status || 500;
+    let code = error.code || "INTERNAL_ERROR";
+    let message = status ? error.message : "服务器暂时出错，请稍后再试";
+    if (
+      status === 401 &&
+      code !== "UNAUTHORIZED" &&
+      code !== "WRONG_PASSWORD"
+    ) {
+      console.error("存储服务认证错误:", error.message);
+      status = 502;
+      code = "STORAGE_UNAVAILABLE";
+      message = "签到存储服务暂时不可用，请稍后再试";
+    } else if (!error.status) {
+      console.error("服务器错误:", error);
+    }
     if (!res.headersSent) {
-      sendJson(res, error.status || 500, {
+      sendJson(res, status, {
         ok: false,
-        code: error.code || "INTERNAL_ERROR",
-        message: error.status ? error.message : "服务器暂时出错，请稍后再试",
+        code,
+        message,
       });
     } else {
       res.end();

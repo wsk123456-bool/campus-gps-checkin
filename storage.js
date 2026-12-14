@@ -48,6 +48,11 @@ let tenantTokenCache = { token: "", expiresAt: 0 };
 let blobStore;
 let blobStoreChecked = false;
 
+function resetBlobContext() {
+  blobStore = undefined;
+  blobStoreChecked = false;
+}
+
 function storageError(status, code, message) {
   return Object.assign(new Error(message), { status, code });
 }
@@ -399,6 +404,7 @@ async function createCheckin(record) {
 
 module.exports = {
   MOCK_MODE,
+  resetBlobContext,
   blobAvailable,
   listTasks,
   getTask,
