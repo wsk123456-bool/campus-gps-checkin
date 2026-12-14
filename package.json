@@ -3,9 +3,12 @@
   "version": "1.0.0",
   "private": true,
   "description": "原生 HTML/CSS/JS 班级位置签到系统，数据写入飞书多维表格",
+  "dependencies": {
+    "serverless-http": "^3.2.0"
+  },
   "scripts": {
     "start": "node server.js",
-    "check": "node --check server.js && node --check public/app.js && node --check public/admin.js"
+    "check": "node --check server.js && node --check netlify/functions/api.js && node --check public/app.js && node --check public/admin.js"
   },
   "engines": {
     "node": ">=18"

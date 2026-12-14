@@ -642,7 +642,10 @@ async function serveStatic(req, res, url) {
 const server = http.createServer(async (req, res) => {
   setSecurityHeaders(res);
   try {
-    const url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
+    const requestUrl = String(req.url || "/").startsWith("/.netlify/functions/api")
+      ? String(req.url).replace("/.netlify/functions/api", "/api")
+      : req.url;
+    const url = new URL(requestUrl, `http://${req.headers.host || "localhost"}`);
 
     if (req.method === "GET" && url.pathname === "/api/config") {
       return sendJson(res, 200, publicConfig());
@@ -682,20 +685,23 @@ server.on("clientError", (_error, socket) => {
   socket.end("HTTP/1.1 400 Bad Request\r\n\r\n");
 });
 
-server.listen(PORT, HOST, () => {
-  console.log(`签到系统已启动: http://localhost:${PORT}`);
-  console.log(`管理员页面: http://localhost:${PORT}/admin.html`);
-  console.log(`模式: ${MOCK_MODE ? "mock 本地演示" : "飞书多维表格"}`);
-  if (MOCK_MODE) {
-    console.log(`mock 管理员密码: ${ADMIN_PASSWORD}`);
-    console.log("mock 数据只保存在内存中，服务重启后会清空。");
-  }
-});
-
 function shutdown() {
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(1), 5000).unref();
 }
 
-process.on("SIGINT", shutdown);
-process.on("SIGTERM", shutdown);
+if (require.main === module) {
+  server.listen(PORT, HOST, () => {
+    console.log(`签到系统已启动: http://localhost:${PORT}`);
+    console.log(`管理员页面: http://localhost:${PORT}/admin.html`);
+    console.log(`模式: ${MOCK_MODE ? "mock 本地演示" : "飞书多维表格"}`);
+    if (MOCK_MODE) {
+      console.log(`mock 管理员密码: ${ADMIN_PASSWORD}`);
+      console.log("mock 数据只保存在内存中，服务重启后会清空。");
+    }
+  });
+  process.on("SIGINT", shutdown);
+  process.on("SIGTERM", shutdown);
+}
+
+module.exports = { server };
