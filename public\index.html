@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1f5eff">
+  <title>校园位置签到</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <div class="page-shell">
+    <header class="hero">
+      <div class="hero-mark" aria-hidden="true">GPS</div>
+      <div class="hero-copy">
+        <p class="eyebrow">每日考勤</p>
+        <h1>校园位置签到</h1>
+        <p class="hero-text">获取当前位置后提交。定位不准或超出范围时，可填写说明进行手动报备。</p>
+      </div>
+      <div id="timeBadge" class="status-pill is-loading">正在读取签到状态</div>
+    </header>
+
+    <main class="content">
+      <section class="card schedule-card" aria-labelledby="scheduleTitle">
+        <div>
+          <p class="section-label">服务器时间</p>
+          <h2 id="scheduleTitle" class="schedule-time"><span id="serverDate">--</span> <span id="serverClock">--:--:--</span></h2>
+        </div>
+        <div class="schedule-meta">
+          <span>签到时段</span>
+          <strong id="timeRange">--:-- - --:--</strong>
+          <span id="timeZoneText">--</span>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="identityTitle">
+        <div class="card-heading">
+          <span class="step-number">1</span>
+          <div>
+            <p class="section-label">身份信息</p>
+            <h2 id="identityTitle">填写学号和姓名</h2>
+          </div>
+        </div>
+        <div class="field-grid">
+          <label class="field">
+            <span>学号</span>
+            <input id="studentId" name="studentId" type="text" maxlength="40" autocomplete="off" placeholder="例如：20260001">
+          </label>
+          <label class="field">
+            <span>姓名</span>
+            <input id="studentName" name="studentName" type="text" maxlength="40" autocomplete="off" placeholder="请输入真实姓名">
+          </label>
+        </div>
+        <p class="field-hint">同一个学号每天只能成功签到一次，姓名会一起写入签到记录。</p>
+      </section>
+
+      <section class="card" aria-labelledby="locationTitle">
+        <div class="card-heading">
+          <span class="step-number">2</span>
+          <div>
+            <p class="section-label">GPS 定位</p>
+            <h2 id="locationTitle">确认当前位置</h2>
+          </div>
+        </div>
+
+        <div class="location-grid" aria-live="polite">
+          <div class="metric">
+            <span>纬度</span>
+            <strong id="latitude">--</strong>
+          </div>
+          <div class="metric">
+            <span>经度</span>
+            <strong id="longitude">--</strong>
+          </div>
+          <div class="metric">
+            <span>定位精度</span>
+            <strong id="accuracy">--</strong>
+          </div>
+          <div class="metric">
+            <span>距中心点</span>
+            <strong id="distance">--</strong>
+          </div>
+        </div>
+
+        <div class="center-note">
+          <span>签到中心</span>
+          <strong id="centerText">读取中</strong>
+          <span id="radiusText">允许半径 -- 米</span>
+        </div>
+
+        <div id="locationMessage" class="message" role="status">尚未获取定位。</div>
+        <button id="locateButton" class="button secondary" type="button">获取或刷新当前位置</button>
+      </section>
+
+      <section class="card manual-card" aria-labelledby="manualTitle">
+        <div class="card-heading compact">
+          <span class="step-number">3</span>
+          <div>
+            <p class="section-label">备用方式</p>
+            <h2 id="manualTitle">手动报备</h2>
+          </div>
+        </div>
+        <label class="check-row">
+          <input id="manualToggle" type="checkbox">
+          <span>定位失败或不在允许范围时，改用手动报备</span>
+        </label>
+        <div id="manualPanel" class="manual-panel" hidden>
+          <label class="field">
+            <span>报备说明</span>
+            <textarea id="manualNote" maxlength="300" rows="4" placeholder="请说明无法正常定位的原因，例如：微信定位失败、当前位置偏远、GPS 一直定位中等"></textarea>
+          </label>
+          <p class="field-hint">手动报备会在管理员页面标记为“手动报备”，方便老师核查。</p>
+        </div>
+      </section>
+
+      <button id="submitButton" class="button primary submit-button" type="button" disabled>提交签到</button>
+      <div id="resultBox" class="result-box" role="status" hidden></div>
+    </main>
+
+    <footer class="page-footer">
+      <span>位置数据仅用于本次班级签到。</span>
+      <a href="/admin.html">管理员入口</a>
+    </footer>
+  </div>
+
+  <div id="loadingOverlay" class="loading-overlay" hidden>
+    <div class="spinner" aria-hidden="true"></div>
+    <p id="loadingText">正在处理，请稍候...</p>
+  </div>
+</body>
+</html>
