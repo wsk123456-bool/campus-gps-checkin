@@ -71,6 +71,20 @@
             </div>
             <button id="createTaskButton" class="button primary" type="submit">创建签到任务</button>
           </form>
+          <div id="adminLocationHelp" class="location-help admin-location-help" hidden>
+            <strong>管理员定位被内置浏览器拒绝</strong>
+            <p>QQ 或内置浏览器可能不允许网页读取 GPS。请改用手机 Chrome 或系统浏览器打开管理员页面，并在弹窗中点击“允许”。</p>
+            <ol>
+              <li>在手机设置中允许 QQ 或当前浏览器使用位置信息。</li>
+              <li>点击下方“尝试用系统浏览器打开”；没有反应时先复制管理员网址，再粘贴到 Chrome 或系统浏览器。</li>
+              <li>在系统浏览器中登录，点击“识别管理员当前位置”，成功后再创建任务。</li>
+            </ol>
+            <div class="admin-help-actions">
+              <button id="adminOpenBrowserButton" class="button secondary" type="button">尝试用系统浏览器打开</button>
+              <button id="adminCopyLinkButton" class="button secondary" type="button">复制管理员页网址</button>
+            </div>
+            <span id="adminCopyMessage" class="copy-message" role="status"></span>
+          </div>
           <div id="createTaskMessage" class="message" role="status"></div>
           <div class="task-overview-wrap">
             <table class="task-overview-table">

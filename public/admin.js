@@ -15,6 +15,10 @@ const elements = {
   taskRadiusInput: document.getElementById("taskRadiusInput"),
   adminLocateButton: document.getElementById("adminLocateButton"),
   adminLocationStatus: document.getElementById("adminLocationStatus"),
+  adminLocationHelp: document.getElementById("adminLocationHelp"),
+  adminOpenBrowserButton: document.getElementById("adminOpenBrowserButton"),
+  adminCopyLinkButton: document.getElementById("adminCopyLinkButton"),
+  adminCopyMessage: document.getElementById("adminCopyMessage"),
   createTaskMessage: document.getElementById("createTaskMessage"),
   taskOverviewBody: document.getElementById("taskOverviewBody"),
   taskSelect: document.getElementById("taskSelect"),
@@ -111,11 +115,52 @@ function setAdminLocationStatus(text, type = "") {
   elements.adminLocationStatus.className = `picker-status${type ? ` ${type}` : ""}`;
 }
 
+function showAdminLocationHelp() {
+  elements.adminLocationHelp.hidden = false;
+  elements.adminCopyMessage.textContent = "";
+}
+
+function hideAdminLocationHelp() {
+  elements.adminLocationHelp.hidden = true;
+}
+
+async function copyAdminUrl() {
+  const url = window.location.href;
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(url);
+    } else {
+      const temp = document.createElement("textarea");
+      temp.value = url;
+      temp.setAttribute("readonly", "");
+      temp.style.position = "fixed";
+      temp.style.opacity = "0";
+      document.body.appendChild(temp);
+      temp.select();
+      document.execCommand("copy");
+      temp.remove();
+    }
+    elements.adminCopyMessage.textContent = "网址已复制，请到系统浏览器或 Chrome 粘贴打开";
+  } catch {
+    elements.adminCopyMessage.textContent = "复制失败，请分享当前页面后复制链接";
+  }
+}
+
+function tryOpenSystemBrowser() {
+  if (!/Android/i.test(navigator.userAgent || "")) {
+    elements.adminCopyMessage.textContent = "请复制网址到 Chrome 或系统浏览器打开";
+    return;
+  }
+  const target = `${window.location.host}${window.location.pathname}${window.location.search}${window.location.hash}`;
+  window.location.href = `intent://${target}#Intent;scheme=https;end`;
+}
+
 function locateAdminPosition() {
   if (state.locatingAdmin) return;
   if (!navigator.geolocation) {
     state.adminPosition = null;
     setAdminLocationStatus("当前浏览器不支持定位，请使用手机系统浏览器或 Chrome。", "error");
+    showAdminLocationHelp();
     return;
   }
   const localHost = ["localhost", "127.0.0.1", "::1"].includes(window.location.hostname);
@@ -126,6 +171,7 @@ function locateAdminPosition() {
   if (!secure) {
     state.adminPosition = null;
     setAdminLocationStatus("管理员定位需要 HTTPS。", "error");
+    showAdminLocationHelp();
     return;
   }
   state.locatingAdmin = true;
@@ -137,6 +183,7 @@ function locateAdminPosition() {
       state.locatingAdmin = false;
       elements.adminLocateButton.disabled = false;
       elements.adminLocateButton.textContent = "重新识别管理员当前位置";
+      hideAdminLocationHelp();
       state.adminPosition = {
         latitude: position.coords.latitude,
         longitude: position.coords.longitude,
@@ -159,6 +206,7 @@ function locateAdminPosition() {
         text = "定位超时，请到开阔处重新识别。";
       }
       setAdminLocationStatus(text, "error");
+      showAdminLocationHelp();
     },
     { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 }
   );
@@ -464,6 +512,8 @@ function logout() {
 
 elements.loginForm.addEventListener("submit", login);
 elements.adminLocateButton.addEventListener("click", locateAdminPosition);
+elements.adminCopyLinkButton.addEventListener("click", copyAdminUrl);
+elements.adminOpenBrowserButton.addEventListener("click", tryOpenSystemBrowser);
 elements.createTaskForm.addEventListener("submit", createTask);
 elements.reloadButton.addEventListener("click", loadRecords);
 elements.exportButton.addEventListener("click", exportCsv);

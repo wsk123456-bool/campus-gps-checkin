@@ -816,6 +816,22 @@ textarea:focus {
   color: var(--danger);
 }
 
+.admin-location-help {
+  margin-top: 15px;
+}
+
+.admin-help-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.admin-help-actions .button {
+  min-height: 44px;
+  padding-inline: 10px;
+  font-size: 12.5px;
+}
+
 .task-overview-wrap {
   margin-top: 17px;
   overflow-x: auto;
@@ -1033,6 +1049,10 @@ textarea:focus {
   }
 
   .task-create-form {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-help-actions {
     grid-template-columns: 1fr;
   }
 
