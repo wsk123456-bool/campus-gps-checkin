@@ -1,0 +1,40 @@
+services:
+  - type: web
+    name: campus-gps-checkin
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/config
+    autoDeploy: true
+    envVars:
+      - key: MOCK_MODE
+        value: "true"
+      - key: HOST
+        value: 0.0.0.0
+      - key: TIME_ZONE
+        value: Asia/Shanghai
+      - key: CENTER_LAT
+        sync: false
+      - key: CENTER_LNG
+        sync: false
+      - key: ALLOWED_RADIUS_METERS
+        value: "100"
+      - key: CHECKIN_START
+        value: "07:30"
+      - key: CHECKIN_END
+        value: "09:00"
+      - key: MAX_GPS_ACCURACY_METERS
+        value: "200"
+      - key: ALLOW_MANUAL
+        value: "true"
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: FEISHU_APP_ID
+        sync: false
+      - key: FEISHU_APP_SECRET
+        sync: false
+      - key: FEISHU_APP_TOKEN
+        sync: false
+      - key: FEISHU_TABLE_ID
+        sync: false
